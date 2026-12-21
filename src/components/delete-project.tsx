@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { deleteProject } from "@/app/actions";
+import { forgetProject } from "@/lib/snapshot";
 
 export function DeleteProject({ projectId, title }: { projectId: string; title: string }) {
   const [pending, startTransition] = useTransition();
@@ -10,6 +11,7 @@ export function DeleteProject({ projectId, title }: { projectId: string; title: 
     if (!confirm(`Delete "${title}" and its whole log? To keep a record, set it to Killed instead.`)) {
       return;
     }
+    forgetProject(projectId);
     startTransition(() => deleteProject(projectId));
   }
 

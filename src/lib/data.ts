@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { cleanOrder, LIVE_STATUSES, STATUS_ORDER, type Project, type ProjectLog, type Todo } from "@/lib/types";
+import { cleanOrder, LIVE_STATUSES, STATUS_ORDER, type DashboardData, type Project, type ProjectLog } from "@/lib/types";
 
 /**
  * Returns a Supabase client plus the verified user id, or sends the visitor
@@ -23,14 +23,7 @@ export async function requireUser() {
  * (active/exploring/raw) and archived (parked/done/killed), each sorted by
  * status, then most recently touched.
  */
-export async function getDashboard(): Promise<{
-  live: Project[];
-  archived: Project[];
-  todos: Todo[];
-  /** Saved board positions, from project_order or else the user's account. */
-  order: string[];
-  now: number;
-}> {
+export async function getDashboard(): Promise<DashboardData> {
   const { supabase } = await requireUser();
   const [projectsRes, todosRes, orderRes] = await Promise.all([
     supabase.from("projects").select("*").order("last_touched", { ascending: false }),

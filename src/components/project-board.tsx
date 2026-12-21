@@ -27,7 +27,8 @@ import {
   type Ring,
   type Slot,
 } from "@/lib/radial";
-import { nextSteps, type Project } from "@/lib/types";
+import { markOpening } from "@/lib/snapshot";
+import { nextSteps, PENDING_PREFIX, type Project } from "@/lib/types";
 
 const DRAG_START_PX = 6;
 const MOVE_MS = 240;
@@ -274,8 +275,13 @@ export function ProjectBoard({
     return { ring: drop.ring, preview: { ...others, [drop.ring]: others[drop.ring].toSpliced(drop.index, 0, id) } };
   }
 
+  function open(id: string) {
+    markOpening(id);
+    router.push(`/projects/${id}`);
+  }
+
   function onPointerDown(event: PointerEvent<SVGPathElement>, id: string) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || id.startsWith(PENDING_PREFIX)) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     press.current = { id, ...pointIn(event) };
   }
@@ -293,7 +299,7 @@ export function ProjectBoard({
     press.current = null;
     if (!held) return;
     if (!drag) {
-      router.push(`/projects/${held.id}`);
+      open(held.id);
       return;
     }
     const next = drag.preview;
@@ -311,7 +317,7 @@ export function ProjectBoard({
   }
 
   function onKeyDown(event: KeyboardEvent, id: string) {
-    if (event.key === "Enter") router.push(`/projects/${id}`);
+    if (event.key === "Enter" && !id.startsWith(PENDING_PREFIX)) open(id);
   }
 
   // One title size per ring, so pieces read as a set.

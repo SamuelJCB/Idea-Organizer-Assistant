@@ -69,6 +69,18 @@ export type Todo = {
   done_at: string | null;
 };
 
+export type DashboardData = {
+  live: Project[];
+  archived: Project[];
+  todos: Todo[];
+  /** Saved board positions, from project_order or else the user's account. */
+  order: string[];
+  now: number;
+};
+
+/** Marks a project shown before the database has saved it. */
+export const PENDING_PREFIX = "pending-";
+
 /** Shape the Supabase client uses to type queries. Mirrors supabase/migrations. */
 export type Database = {
   public: {

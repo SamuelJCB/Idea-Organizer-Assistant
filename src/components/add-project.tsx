@@ -1,17 +1,15 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { createProject } from "@/app/actions";
+import { useRef, useState } from "react";
 
 /** A "+" that opens into a one-line input. Enter adds a raw project, Esc cancels. */
-export function AddProject() {
+export function AddProject({ onAdd }: { onAdd: (formData: FormData) => void }) {
   const [open, setOpen] = useState(false);
-  const [, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
 
   function submit(formData: FormData) {
     setOpen(false);
-    startTransition(() => createProject(formData));
+    onAdd(formData);
   }
 
   if (!open) {
