@@ -55,7 +55,7 @@ export function ProjectView({ project, logs, now }: { project: Project; logs: Pr
         </section>
       </div>
 
-      <aside className="flex h-80 flex-col gap-1.5 md:sticky md:top-6 md:h-[calc(100dvh-6rem)] md:w-2/5">
+      <aside className="flex h-80 flex-col gap-1.5 md:sticky md:top-6 md:h-[calc(100dvh-6rem)] md:w-1/3">
         <label htmlFor={thoughtsId} className="text-sm font-medium">
           Thoughts
         </label>
