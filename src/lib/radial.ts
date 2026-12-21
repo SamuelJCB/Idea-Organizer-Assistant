@@ -364,7 +364,9 @@ export function labelBox(
       const width = low * aspect;
       // Text near the middle of the piece looks balanced, so off-center spots score lower.
       const offCenter = Math.hypot(c.x - middle.x, c.y - middle.y) / scale;
-      const score = low * width * (width >= minWidth ? 1 : 0.25) * Math.max(0.2, 1 - offCenter * 1.0);
+      // A spot that holds the whole title beats a bigger one that would cut it off.
+      const holdsTitle = textSize(width, low) > 0 ? 1 : 0.1;
+      const score = holdsTitle * low * width * (width >= minWidth ? 1 : 0.25) * Math.max(0.2, 1 - offCenter * 1.0);
       if (score > bestArea) {
         bestArea = score;
         best = { x: c.x, y: c.y, width, height: low };

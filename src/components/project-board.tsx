@@ -39,8 +39,6 @@ const MIN_STEP_WIDTH = 104;
 /** Center titles aim to be this many px larger than middle-ring titles. */
 const INNER_TITLE_LEAD = 2;
 const SMALLEST_OUTER_TITLE = 11;
-/** A long title shrinks to this before it is ever cut off. */
-const SMALLEST_TITLE = 6;
 /** Space between a long title and the edge of its piece, tighter than usual. */
 const TIGHT_PADDING = 5;
 const TITLE_SIZES: Record<Ring, { max: number; min: number }> = {
@@ -161,15 +159,6 @@ function minLabelWidth(title: string, ring: Ring) {
   return ring === "corner" ? needed : Math.max(110, needed);
 }
 
-/** The ring's shared size, or smaller for a title that needs it, so titles aren't cut off. */
-function fittedSize(title: string, ringSize: number, label: Label) {
-  for (let size = ringSize; size > SMALLEST_TITLE; size -= 0.5) {
-    const lines = wrappedLines(title, size, label.width);
-    if (lines && lines * size * LINE_HEIGHT <= label.height) return size;
-  }
-  return SMALLEST_TITLE;
-}
-
 /** Whether a next step fits under the title. */
 function stepFits(title: string, size: number, label: Label, stepLines: number) {
   const lines = wrappedLines(title, size, label.width);
@@ -257,7 +246,7 @@ export function ProjectBoard({
         const project = byId.get(id);
         const title = project?.title ?? "";
         const ring: Ring = slot.corner ? "corner" : slot.r0 < 1e-3 ? "inner" : "outer";
-        const reserve = nextSteps(project?.next_action ?? null).length ? stepRoom(1) : 0;
+        const reserve = ring === "inner" && nextSteps(project?.next_action ?? null).length ? stepRoom(1) : 0;
         const textSize = (width: number, height: number) =>
           reserve && width < MIN_STEP_WIDTH ? 0 : (largestSize(title, ring, { x: 0, y: 0, width, height }, reserve) ?? 0);
         const minWidth = minLabelWidth(title, ring);
@@ -438,7 +427,7 @@ export function ProjectBoard({
             if (!label || !project || drag?.id === id) return null;
             const ring = ringOf(shown, id);
             const step = ring === "inner" && stepLines > 0 ? nextSteps(project.next_action)[0] : undefined;
-            const size = fittedSize(project.title, titleSize[ring], label);
+            const size = titleSize[ring];
             const showStep = step !== undefined && stepFits(project.title, size, label, stepLines);
             return (
               <div
