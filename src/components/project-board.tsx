@@ -432,7 +432,7 @@ export function ProjectBoard({
             return (
               <div
                 key={id}
-                className="board-label pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center overflow-hidden text-center text-foreground"
+                className={`board-label pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center overflow-hidden text-center ${ring === "corner" ? "text-stone-600" : "text-foreground"}`}
                 style={{ left: label.x, top: label.y, width: label.width, height: label.height }}
               >
                 <h3
