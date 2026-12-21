@@ -6,7 +6,7 @@ import { getProjectWithLogs } from "@/lib/data";
 
 export default function ProjectPage({ params }: PageProps<"/projects/[id]">) {
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-16">
+    <main className="mx-auto w-full max-w-2xl flex-1 md:max-w-6xl px-4 pb-16">
       <nav className="pt-[max(1rem,env(safe-area-inset-top))] pb-3">
         <Link href="/" className="text-sm text-muted transition-colors hover:text-foreground">
           ← All projects

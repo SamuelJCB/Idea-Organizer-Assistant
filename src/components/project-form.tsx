@@ -4,14 +4,14 @@ import { useActionState } from "react";
 import { updateProject, type SaveState } from "@/app/actions";
 import { DOMAIN_SUGGESTIONS, type Project } from "@/lib/types";
 
-export function ProjectForm({ project }: { project: Project }) {
+export function ProjectForm({ project, formId }: { project: Project; formId: string }) {
   const [state, action, pending] = useActionState<SaveState, FormData>(
     updateProject.bind(null, project.id),
     null,
   );
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form id={formId} action={action} className="flex flex-col gap-4">
       <Field label="Title" htmlFor="title">
         <input
           id="title"
@@ -48,16 +48,6 @@ export function ProjectForm({ project }: { project: Project }) {
             <option key={d} value={d} />
           ))}
         </datalist>
-      </Field>
-
-      <Field label="Notes" htmlFor="notes">
-        <textarea
-          id="notes"
-          name="notes"
-          rows={6}
-          defaultValue={project.notes ?? ""}
-          className="input"
-        />
       </Field>
 
       <div className="flex items-center gap-3">
