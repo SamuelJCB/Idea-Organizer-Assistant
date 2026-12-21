@@ -91,7 +91,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 <Link
                   href={`/projects/${p.id}`}
                   onClick={() => markOpening(p.id)}
-                  className="block truncate rounded-2xl bg-surface px-4 py-3 text-sm font-medium shadow-sm ring-1 ring-black/5 transition hover:ring-black/15"
+                  className="block rounded-2xl break-words bg-surface px-4 py-3 text-sm font-medium shadow-sm ring-1 ring-black/5 transition hover:ring-black/15"
                 >
                   {p.title}
                 </Link>

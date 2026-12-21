@@ -302,6 +302,7 @@ export function labelBox(
   box: Box,
   minWidth = 110,
   textSize: (width: number, height: number) => number = () => 1,
+  padding = slot.corner ? CORNER_LABEL_PADDING : LABEL_PADDING,
 ): Label {
   const full = !slot.corner && slot.a1 - slot.a0 > TAU - 1e-3;
   // A full outer ring has a hole, so its text uses the top section.
@@ -312,7 +313,7 @@ export function labelBox(
     : full && slot.r0 < 1e-3
       ? arc(box, slot.r1, slot.a0, slot.a1, true)
       : outline(area, box);
-  const polygon = inset(raw, GAP + (slot.corner ? CORNER_LABEL_PADDING : LABEL_PADDING));
+  const polygon = inset(raw, GAP + padding);
   const middle = centroid(polygon);
   const scale = Math.sqrt(Math.abs(signedArea(polygon)) / 2) || 1;
   const limit = Math.min(box.rx, box.ry) * 2;

@@ -39,6 +39,10 @@ const MIN_STEP_WIDTH = 104;
 /** Center titles aim to be this many px larger than middle-ring titles. */
 const INNER_TITLE_LEAD = 2;
 const SMALLEST_OUTER_TITLE = 11;
+/** A long title shrinks to this before it is ever cut off. */
+const SMALLEST_TITLE = 6;
+/** Space between a long title and the edge of its piece, tighter than usual. */
+const TIGHT_PADDING = 5;
 const TITLE_SIZES: Record<Ring, { max: number; min: number }> = {
   inner: { max: 19, min: 12 },
   outer: { max: 17, min: 14 },
@@ -157,16 +161,23 @@ function minLabelWidth(title: string, ring: Ring) {
   return ring === "corner" ? needed : Math.max(110, needed);
 }
 
-/** Line count at the ring's shared size, and whether a next step also fits. */
-function placeText(title: string, size: number, label: Label, hasStep: boolean, stepLines: number) {
-  const most = Math.max(1, Math.floor(label.height / (size * LINE_HEIGHT)));
-  const lines = Math.min(wrappedLines(title, size, label.width) ?? most, most);
-  const showStep =
-    hasStep &&
-    stepLines > 0 &&
+/** The ring's shared size, or smaller for a title that needs it, so titles aren't cut off. */
+function fittedSize(title: string, ringSize: number, label: Label) {
+  for (let size = ringSize; size > SMALLEST_TITLE; size -= 0.5) {
+    const lines = wrappedLines(title, size, label.width);
+    if (lines && lines * size * LINE_HEIGHT <= label.height) return size;
+  }
+  return SMALLEST_TITLE;
+}
+
+/** Whether a next step fits under the title. */
+function stepFits(title: string, size: number, label: Label, stepLines: number) {
+  const lines = wrappedLines(title, size, label.width);
+  return (
+    lines !== null &&
     label.width >= MIN_STEP_WIDTH &&
-    lines * size * LINE_HEIGHT + stepRoom(stepLines) <= label.height;
-  return { lines, showStep };
+    lines * size * LINE_HEIGHT + stepRoom(stepLines) <= label.height
+  );
 }
 
 /** Slides pieces to their new places. Written by hand because Safari can't animate SVG paths. */
@@ -249,7 +260,11 @@ export function ProjectBoard({
         const reserve = nextSteps(project?.next_action ?? null).length ? stepRoom(1) : 0;
         const textSize = (width: number, height: number) =>
           reserve && width < MIN_STEP_WIDTH ? 0 : (largestSize(title, ring, { x: 0, y: 0, width, height }, reserve) ?? 0);
-        return [id, labelBox(slot, box, minLabelWidth(title, ring), textSize)];
+        const minWidth = minLabelWidth(title, ring);
+        const label = labelBox(slot, box, minWidth, textSize);
+        // A title too long for the usual space may go closer to the edges.
+        if (largestSize(title, ring, label) !== null) return [id, label];
+        return [id, labelBox(slot, box, minWidth, textSize, TIGHT_PADDING)];
       }),
     );
   }, [target, box, byId]);
@@ -423,8 +438,8 @@ export function ProjectBoard({
             if (!label || !project || drag?.id === id) return null;
             const ring = ringOf(shown, id);
             const step = ring === "inner" && stepLines > 0 ? nextSteps(project.next_action)[0] : undefined;
-            const size = titleSize[ring];
-            const text = placeText(project.title, size, label, Boolean(step), stepLines);
+            const size = fittedSize(project.title, titleSize[ring], label);
+            const showStep = step !== undefined && stepFits(project.title, size, label, stepLines);
             return (
               <div
                 key={id}
@@ -438,13 +453,13 @@ export function ProjectBoard({
                     lineHeight: LINE_HEIGHT,
                     display: "-webkit-box",
                     WebkitBoxOrient: "vertical",
-                    WebkitLineClamp: text.lines,
+                    WebkitLineClamp: Math.max(1, Math.floor(label.height / (size * LINE_HEIGHT))),
                     overflow: "hidden",
                   }}
                 >
                   {project.title.replace(/-/g, "-\u2060").replace(/\//g, "/\u200b")}
                 </h3>
-                {text.showStep && (
+                {showStep && (
                   <p
                     className="mt-1 w-full text-xs text-foreground/70"
                     style={{
@@ -464,7 +479,7 @@ export function ProjectBoard({
 
           {dragged && drag && (
             <div
-              className="pointer-events-none absolute z-10 max-w-48 -translate-x-1/2 -translate-y-1/2 truncate rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground shadow-lg"
+              className="pointer-events-none absolute z-10 max-w-48 -translate-x-1/2 -translate-y-1/2 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground shadow-lg"
               style={{ left: drag.x, top: drag.y }}
             >
               {dragged.title}
