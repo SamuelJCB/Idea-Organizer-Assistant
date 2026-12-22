@@ -38,12 +38,15 @@ function openTodos(todos: Todo[]): Todo[] {
   });
 }
 
-/** The most recently finished items, newest first. */
-function recentlyDone(todos: Todo[]): Todo[] {
-  return todos
-    .filter((t) => t.done)
-    .sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? ""))
-    .slice(0, RECENT_DONE);
+/**
+ * Finished items, newest first. With no search, only the most recent few;
+ * with a search, every finished item whose text contains it.
+ */
+function pastTodos(todos: Todo[], search: string): Todo[] {
+  const words = search.trim().toLowerCase();
+  const done = todos.filter((t) => t.done).sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? ""));
+  if (!words) return done.slice(0, RECENT_DONE);
+  return done.filter((t) => t.body.toLowerCase().includes(words));
 }
 
 /** Today's date in the viewer's own time zone, as "YYYY-MM-DD". */
@@ -89,8 +92,10 @@ export function TodoPanel({ todos }: { todos: Todo[] }) {
   const [, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
   const [showDone, setShowDone] = useState(false);
+  const [search, setSearch] = useState("");
   const open = openTodos(shown);
-  const done = recentlyDone(shown);
+  const done = pastTodos(shown, search);
+  const hasPast = shown.some((t) => t.done);
   const visible = showDone ? done : open;
 
   function add(formData: FormData) {
@@ -129,10 +134,13 @@ export function TodoPanel({ todos }: { todos: Todo[] }) {
         <h2 className="font-semibold tracking-tight">{showDone ? "Past" : "To do"}</h2>
         <div className="flex items-baseline gap-3">
           {!showDone && <span className="text-xs text-muted">{open.length}</span>}
-          {(showDone || done.length > 0) && (
+          {(showDone || hasPast) && (
             <button
               type="button"
-              onClick={() => setShowDone(!showDone)}
+              onClick={() => {
+                setShowDone(!showDone);
+                setSearch("");
+              }}
               aria-pressed={showDone}
               className="text-xs text-muted transition-colors hover:text-foreground"
             >
@@ -142,44 +150,63 @@ export function TodoPanel({ todos }: { todos: Todo[] }) {
         </div>
       </div>
 
-      {/* The date row only appears while typing a to-do, to keep the panel clean. */}
-      <form ref={formRef} action={add} className="group flex flex-col gap-2 pt-3 pb-2.5">
-        <label htmlFor="todo-body" className="sr-only">
-          New to-do
-        </label>
-        <input
-          id="todo-body"
-          name="body"
-          required
-          maxLength={500}
-          autoComplete="off"
-          enterKeyHint="done"
-          placeholder="Add a to-do…"
-          className="w-full rounded-2xl bg-surface px-4 py-3 text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20"
-        />
-        <div className="hidden items-center gap-2 group-focus-within:flex">
-          <label htmlFor="todo-due" className="text-xs text-muted">
-            Due
+      {/* Past gets a search box instead of the add box. */}
+      {showDone ? (
+        <div className="pt-3 pb-2.5">
+          <label htmlFor="todo-search" className="sr-only">
+            Search past to-dos
           </label>
           <input
-            id="todo-due"
-            name="due_date"
-            type="date"
-            className="min-w-0 flex-1 rounded-lg bg-surface px-2 py-1 text-xs text-foreground"
+            id="todo-search"
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            autoComplete="off"
+            enterKeyHint="search"
+            placeholder="Search past to-dos…"
+            className="w-full rounded-2xl bg-surface px-4 py-3 text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20"
           />
-          <button
-            type="submit"
-            className="rounded-lg bg-accent px-3 py-1 text-xs font-medium text-accent-foreground"
-          >
-            Add
-          </button>
         </div>
-      </form>
+      ) : (
+        // The date row only appears while typing a to-do, to keep the panel clean.
+        <form ref={formRef} action={add} className="group flex flex-col gap-2 pt-3 pb-2.5">
+          <label htmlFor="todo-body" className="sr-only">
+            New to-do
+          </label>
+          <input
+            id="todo-body"
+            name="body"
+            required
+            maxLength={500}
+            autoComplete="off"
+            enterKeyHint="done"
+            placeholder="Add a to-do…"
+            className="w-full rounded-2xl bg-surface px-4 py-3 text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20"
+          />
+          <div className="hidden items-center gap-2 group-focus-within:flex">
+            <label htmlFor="todo-due" className="text-xs text-muted">
+              Due
+            </label>
+            <input
+              id="todo-due"
+              name="due_date"
+              type="date"
+              className="min-w-0 flex-1 rounded-lg bg-surface px-2 py-1 text-xs text-foreground"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-accent px-3 py-1 text-xs font-medium text-accent-foreground"
+            >
+              Add
+            </button>
+          </div>
+        </form>
+      )}
 
       <ul className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain">
         {visible.length === 0 && (
           <li className="px-4 py-6 text-center text-sm text-muted">
-            {showDone ? "Nothing completed yet." : "Nothing to do. Nice."}
+            {showDone ? (search.trim() ? "No past to-dos match." : "Nothing completed yet.") : "Nothing to do. Nice."}
           </li>
         )}
         {visible.map((todo) => {
