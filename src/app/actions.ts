@@ -164,6 +164,62 @@ export async function deleteItem(id: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Ideas
+// ---------------------------------------------------------------------------
+
+export async function addIdea(formData: FormData): Promise<void> {
+  const body = text(formData, "body");
+  if (!body) return;
+  const { supabase, userId } = await requireUser();
+  const { error } = await supabase.from("ideas").insert({ body, user_id: userId });
+  if (error) throw new Error(`Could not save idea: ${error.message}`);
+  refresh();
+}
+
+export async function updateIdea(id: string, changes: { body?: string; done?: boolean }): Promise<void> {
+  // Anyone can call an action with any values, so each field is checked here.
+  const update: { body?: string; done_at?: string | null } = {};
+  if (typeof changes.body === "string") {
+    const body = changes.body.trim().slice(0, MAX_TEXT);
+    if (!body) throw new Error("An idea can't be empty.");
+    update.body = body;
+  }
+  if (typeof changes.done === "boolean") update.done_at = changes.done ? new Date().toISOString() : null;
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("ideas").update(update).eq("id", id);
+  if (error) throw new Error(`Could not save idea: ${error.message}`);
+  refresh();
+}
+
+export async function deleteIdea(id: string): Promise<void> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("ideas").delete().eq("id", id);
+  if (error) throw new Error(`Could not delete idea: ${error.message}`);
+  refresh();
+}
+
+/** Turns an idea into a new "raw idea" project, then opens it. The first line becomes the title. */
+export async function ideaToProject(id: string): Promise<void> {
+  const { supabase, userId } = await requireUser();
+  const { data: idea, error: readError } = await supabase.from("ideas").select("body").eq("id", id).maybeSingle();
+  if (readError) throw new Error(`Could not read idea: ${readError.message}`);
+  if (!idea) return;
+
+  const title = idea.body.split("\n")[0].trim().slice(0, MAX_TITLE);
+  // The whole text goes into the project's notes, unless the title already holds all of it.
+  const notes = idea.body.trim() === title ? null : idea.body;
+  const { data: project, error } = await supabase
+    .from("projects")
+    .insert({ title, notes, user_id: userId })
+    .select("id")
+    .single();
+  if (error) throw new Error(`Could not create project: ${error.message}`);
+
+  await supabase.from("ideas").delete().eq("id", id);
+  redirect(`/projects/${project.id}`);
+}
+
+// ---------------------------------------------------------------------------
 // To-dos
 // ---------------------------------------------------------------------------
 

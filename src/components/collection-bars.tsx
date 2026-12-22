@@ -6,9 +6,14 @@ import { COLLECTION_KEYS, COLLECTIONS } from "@/lib/collections";
 import { markOpeningCollection } from "@/lib/snapshot";
 
 /** How far the small circles sit from the middle of the button, in pixels. */
-const SPREAD = 100;
-/** Where each small circle sits: straight up, up and to the right, then to the right. */
-const ANGLES = [90, 45, 0];
+const SPREAD = 125;
+/** Where each small circle sits, in degrees: from straight up (90) round to the right (0). */
+const ANGLES = [90, 60, 30, 0];
+/** What the small circles open, in fan order. */
+const LINKS = [
+  { href: "/ideas", name: "Ideas", key: null },
+  ...COLLECTION_KEYS.map((key) => ({ href: `/${key}`, name: COLLECTIONS[key].name, key })),
+];
 /** Half the button's width: the button's middle stays at least this far inside the screen. */
 const BUTTON_RADIUS = 24;
 /** The small circles' middles stay at least this far inside the screen. */
@@ -111,7 +116,8 @@ function fanOffsets(cx: number, cy: number, width: number, height: number) {
     const directions = [0, 45, 90, 135, 180, 225, 270, 315].sort((a, b) => angleGap(a, toward) - angleGap(b, toward));
     let least = Infinity;
     for (const middle of directions) {
-      const angles = [middle + 45, middle, middle - 45];
+      // The usual fan turned so its middle points this way.
+      const angles = ANGLES.map((a) => a - 45 + middle);
       const out = overflow(angles);
       if (out < least) {
         least = out;
@@ -127,7 +133,7 @@ function fanOffsets(cx: number, cy: number, width: number, height: number) {
 
 /**
  * A round button, under the to-do list until you drag it somewhere else.
- * Hovering it (or tapping it, on a touch screen) fans Books, Piano and Recipes out around it.
+ * Hovering it (or tapping it, on a touch screen) fans Ideas, Books, Piano and Recipes out around it.
  */
 export function CollectionBars() {
   const [open, setOpen] = useState(false);
@@ -195,20 +201,20 @@ export function CollectionBars() {
         )}
 
         <nav aria-label="Library">
-          {COLLECTION_KEYS.map((key, i) => {
+          {LINKS.map((link, i) => {
             const x = open ? spots[i].x : 0;
             const y = open ? spots[i].y : 0;
             return (
               <Link
-                key={key}
-                href={`/${key}`}
+                key={link.href}
+                href={link.href}
                 tabIndex={open ? 0 : -1}
                 aria-hidden={!open}
                 onClick={() => {
-                  markOpeningCollection(key);
+                  if (link.key) markOpeningCollection(link.key);
                   setOpen(false);
                 }}
-                className={`absolute top-1/2 left-1/2 flex size-16 items-center justify-center rounded-full bg-shelf text-xs font-medium shadow-sm transition duration-200 ease-out hover:bg-shelf-hover ${
+                className={`absolute top-1/2 left-1/2 flex size-14 items-center justify-center rounded-full bg-shelf text-xs font-medium shadow-sm transition duration-200 ease-out hover:bg-shelf-hover ${
                   open ? "opacity-100" : "pointer-events-none opacity-0"
                 }`}
                 style={{
@@ -217,7 +223,7 @@ export function CollectionBars() {
                   transitionDelay: open ? `${i * 40}ms` : "0ms",
                 }}
               >
-                {COLLECTIONS[key].name}
+                {link.name}
               </Link>
             );
           })}
@@ -226,7 +232,7 @@ export function CollectionBars() {
         <button
           type="button"
           aria-expanded={open}
-          aria-label="Library: books, piano and recipes. Drag to move."
+          aria-label="Library: ideas, books, piano and recipes. Drag to move."
           title="Library"
           onPointerDown={(e) => {
             if (e.button !== 0) return;

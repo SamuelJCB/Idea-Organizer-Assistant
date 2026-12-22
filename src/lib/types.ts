@@ -79,6 +79,8 @@ export type DashboardData = {
   todos: Todo[];
   /** Books, piano pieces and recipes. */
   items: CollectionItem[];
+  /** Ideas, newest first. */
+  ideas: Idea[];
   /** Saved board positions, from project_order or else the user's account. */
   order: string[];
   now: number;
@@ -86,6 +88,16 @@ export type DashboardData = {
 
 /** Marks a project shown before the database has saved it. */
 export const PENDING_PREFIX = "pending-";
+
+/** A quick thought written down to look into later. */
+export type Idea = {
+  id: string;
+  user_id: string;
+  created_at: string;
+  body: string;
+  /** When it was marked "looked into"; null while still open. */
+  done_at: string | null;
+};
 
 /** Shape the Supabase client uses to type queries. Mirrors supabase/migrations. */
 export type Database = {
@@ -103,6 +115,12 @@ export type Database = {
           note?: string | null;
         };
         Update: Partial<CollectionItem>;
+        Relationships: [];
+      };
+      ideas: {
+        Row: Idea;
+        Insert: { id?: string; user_id?: string; created_at?: string; body: string; done_at?: string | null };
+        Update: Partial<Idea>;
         Relationships: [];
       };
       project_order: {

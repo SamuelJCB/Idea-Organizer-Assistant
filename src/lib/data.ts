@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { CollectionItem, CollectionKey } from "@/lib/collections";
-import { cleanOrder, LIVE_STATUSES, STATUS_ORDER, type DashboardData, type Project, type ProjectLog } from "@/lib/types";
+import { cleanOrder, LIVE_STATUSES, STATUS_ORDER, type DashboardData, type Idea, type Project, type ProjectLog } from "@/lib/types";
 
 /**
  * Returns a Supabase client plus the verified user id, or sends the visitor
@@ -26,11 +26,12 @@ export async function requireUser() {
  */
 export async function getDashboard(): Promise<DashboardData> {
   const { supabase } = await requireUser();
-  const [projectsRes, todosRes, orderRes, itemsRes] = await Promise.all([
+  const [projectsRes, todosRes, orderRes, itemsRes, ideasRes] = await Promise.all([
     supabase.from("projects").select("*").order("last_touched", { ascending: false }),
     supabase.from("todos").select("*").order("created_at", { ascending: true }),
     supabase.from("project_order").select("ids").maybeSingle(),
     supabase.from("collection_items").select("*").order("created_at", { ascending: true }),
+    supabase.from("ideas").select("*").order("created_at", { ascending: false }),
   ]);
   if (projectsRes.error) throw new Error(`Could not load projects: ${projectsRes.error.message}`);
   if (todosRes.error) throw new Error(`Could not load to-dos: ${todosRes.error.message}`);
@@ -49,9 +50,20 @@ export async function getDashboard(): Promise<DashboardData> {
     todos: todosRes.data,
     // Until the collections table is set up, the sections are just empty.
     items: itemsRes.data ?? [],
+    // The same for ideas, so the Ideas page can open instantly from this copy.
+    ideas: ideasRes.data ?? [],
     order,
     now: Date.now(),
   };
+}
+
+/** All ideas, newest first, or null if the ideas table isn't set up yet. */
+export async function getIdeas(): Promise<Idea[] | null> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("ideas").select("*").order("created_at", { ascending: false });
+  if (error?.code === "PGRST205") return null;
+  if (error) throw new Error(`Could not load ideas: ${error.message}`);
+  return data;
 }
 
 /** One section's items, oldest first, or null if its table isn't set up yet. */
