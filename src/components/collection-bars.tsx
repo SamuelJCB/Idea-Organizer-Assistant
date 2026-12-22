@@ -6,9 +6,12 @@ import { COLLECTION_KEYS, COLLECTIONS } from "@/lib/collections";
 import { markOpeningCollection } from "@/lib/snapshot";
 
 /** How far the small circles sit from the middle of the button, in pixels. */
-const SPREAD = 125;
-/** Where each small circle sits, in degrees: from straight up (90) round to the right (0). */
-const ANGLES = [90, 60, 30, 0];
+const SPREAD = 90;
+/**
+ * Where each small circle sits, in degrees (90 is straight up, 0 is to the right).
+ * A wide arc, 45° apart, centred on up-and-right, keeps the circles close to the button without touching.
+ */
+const ANGLES = [112.5, 67.5, 22.5, -22.5];
 /** What the small circles open, in fan order. */
 const LINKS = [
   { href: "/ideas", name: "Ideas", key: null },
@@ -86,18 +89,24 @@ const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
 const angleGap = (a: number, b: number) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
 
 /** Where each small circle's middle lands, relative to the button's middle, for a set of directions. */
-const offsets = (angles: number[]) =>
-  angles.map((a) => ({ x: Math.cos(toRadians(a)) * SPREAD, y: -Math.sin(toRadians(a)) * SPREAD }));
+const offsets = (angles: number[], spread = SPREAD) =>
+  angles.map((a) => ({ x: Math.cos(toRadians(a)) * spread, y: -Math.sin(toRadians(a)) * spread }));
+
+/** The distance between neighbouring circles' middles in the usual fan; kept the same when the fan has to change shape. */
+const NEIGHBOUR_DISTANCE = 2 * SPREAD * Math.sin(toRadians(Math.abs(ANGLES[0] - ANGLES[1]) / 2));
+/** How much further out the circles may go when the usual fan doesn't fit, e.g. in a corner. */
+const MAX_EXTRA_SPREAD = 80;
 
 /**
  * Where the small circles go around a button whose middle is at (cx, cy), relative to it.
- * The usual fan if it fits on screen. Otherwise the fan that sticks out least, preferring
- * one that points toward the middle of the screen; any circle still off screen is nudged back on.
+ * The usual fan if it fits on screen. Otherwise, near an edge or corner, the fan turns to face
+ * the middle of the screen, and if it still doesn't fit it moves outward and narrows, keeping
+ * the same gap between circles so they never overlap. Any circle still off screen is nudged back on.
  */
 function fanOffsets(cx: number, cy: number, width: number, height: number) {
   // How far a set of circles would stick out past the screen's edges, in pixels.
-  const overflow = (angles: number[]) =>
-    offsets(angles).reduce((sum, o) => {
+  const overflow = (spots: { x: number; y: number }[]) =>
+    spots.reduce((sum, o) => {
       const x = cx + o.x;
       const y = cy + o.y;
       return (
@@ -109,23 +118,32 @@ function fanOffsets(cx: number, cy: number, width: number, height: number) {
       );
     }, 0);
 
-  let best = ANGLES;
-  if (overflow(ANGLES) > 0) {
+  let best = offsets(ANGLES);
+  if (overflow(best) > 0) {
     // The direction from the button toward the middle of the screen. Screen y grows downward, hence the minus.
     const toward = (Math.atan2(-(height / 2 - cy), width / 2 - cx) * 180) / Math.PI;
-    const directions = [0, 45, 90, 135, 180, 225, 270, 315].sort((a, b) => angleGap(a, toward) - angleGap(b, toward));
+    // Every 15°, the ones facing the middle of the screen tried first.
+    const directions = Array.from({ length: 24 }, (_, i) => i * 15).sort(
+      (a, b) => angleGap(a, toward) - angleGap(b, toward),
+    );
     let least = Infinity;
-    for (const middle of directions) {
-      // The usual fan turned so its middle points this way.
-      const angles = ANGLES.map((a) => a - 45 + middle);
-      const out = overflow(angles);
-      if (out < least) {
-        least = out;
-        best = angles;
+    search: for (let spread = SPREAD; spread <= SPREAD + MAX_EXTRA_SPREAD; spread += 10) {
+      // Further out, the circles need less of a turn between them to stay the same distance apart.
+      const step = 2 * Math.asin(NEIGHBOUR_DISTANCE / (2 * spread)) * (180 / Math.PI);
+      for (const middle of directions) {
+        const angles = ANGLES.map((_, i) => middle + ((ANGLES.length - 1) / 2 - i) * step);
+        const spots = offsets(angles, spread);
+        const out = overflow(spots);
+        if (out < least) {
+          least = out;
+          best = spots;
+        }
+        // The closest fan that fits wins.
+        if (out === 0) break search;
       }
     }
   }
-  return offsets(best).map((o) => ({
+  return best.map((o) => ({
     x: Math.min(Math.max(cx + o.x, CIRCLE_EDGE), width - CIRCLE_EDGE) - cx,
     y: Math.min(Math.max(cy + o.y, CIRCLE_EDGE), height - CIRCLE_EDGE) - cy,
   }));
@@ -160,6 +178,9 @@ export function CollectionBars() {
     const [width, height] = size.split("x").map(Number);
     return fanOffsets(center.x, center.y, width, height);
   }, [center, size]);
+
+  /** How far the furthest circle's middle is from the button's middle. */
+  const reach = Math.max(...spots.map((o) => Math.hypot(o.x, o.y)));
 
   // While open, a tap anywhere else or the Escape key closes it.
   useEffect(() => {
@@ -196,7 +217,8 @@ export function CollectionBars() {
           <div
             aria-hidden
             className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            style={{ width: SPREAD * 2 + 80, height: SPREAD * 2 + 80 }}
+            // Reaches past the furthest circle, which is further out in a corner.
+            style={{ width: reach * 2 + 80, height: reach * 2 + 80 }}
           />
         )}
 
