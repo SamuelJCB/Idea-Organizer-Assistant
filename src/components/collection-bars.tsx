@@ -260,13 +260,13 @@ export function CollectionBars() {
             press.current = null;
             setDragAt(null);
           }}
-          // A mouse already opened it by hovering; taps and the keyboard open and close it here.
           onClick={() => {
             if (justDragged.current) {
               justDragged.current = false;
               return;
             }
-            if (lastPointer.current !== "mouse") setOpen(!open);
+            // A mouse opens it (hovering may not have, e.g. right after moving it); a tap or the keyboard toggles it.
+            setOpen(lastPointer.current === "mouse" ? true : !open);
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") lastPointer.current = "keyboard";

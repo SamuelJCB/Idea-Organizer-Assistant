@@ -50,6 +50,8 @@ export type Project = {
   next_action: string | null;
   notes: string | null;
   last_touched: string;
+  /** When the status last changed. Missing until the timestamps SQL has been run. */
+  status_changed_at?: string;
 };
 
 export type ProjectLog = {

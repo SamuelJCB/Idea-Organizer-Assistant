@@ -28,6 +28,7 @@ import {
   type Slot,
 } from "@/lib/radial";
 import { markOpening } from "@/lib/snapshot";
+import { durationLabel, STATUS_WORDS, statusSince } from "@/lib/time";
 import { nextSteps, PENDING_PREFIX, type Project } from "@/lib/types";
 
 const DRAG_START_PX = 6;
@@ -209,10 +210,12 @@ export function ProjectBoard({
   projects,
   order,
   staleIds,
+  now,
 }: {
   projects: Project[];
   order: string[];
   staleIds: string[];
+  now: number;
 }) {
   const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -416,7 +419,10 @@ export function ProjectBoard({
                   onPointerUp={onPointerUp}
                   onPointerCancel={onPointerCancel}
                   onKeyDown={(e) => onKeyDown(e, id)}
-                />
+                >
+                  {/* Shown by the browser when the mouse rests on the piece. */}
+                  <title>{`${project.title}\n${STATUS_WORDS[project.status]} for ${durationLabel(statusSince(project), now)}`}</title>
+                </path>
               );
             })}
           </svg>

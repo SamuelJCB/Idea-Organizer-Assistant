@@ -9,8 +9,9 @@ import { CollectionBars } from "@/components/collection-bars";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { ProjectBoard } from "@/components/project-board";
 import { TodoPanel } from "@/components/todo-panel";
+import { When } from "@/components/when";
 import { markOpening, rememberDashboard, useLastDashboard } from "@/lib/snapshot";
-import { isStale } from "@/lib/time";
+import { isStale, STATUS_WORDS, statusSince } from "@/lib/time";
 import { PENDING_PREFIX, type DashboardData, type Project } from "@/lib/types";
 
 type View = "live" | "done" | "bin";
@@ -58,6 +59,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
         next_action: null,
         notes: null,
         last_touched: created,
+        status_changed_at: created,
       });
       await createProject(formData);
     });
@@ -88,7 +90,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
           </div>
         ) : view === "live" ? (
           <div className="min-h-0 flex-1">
-            <ProjectBoard projects={projects} order={order} staleIds={staleIds} />
+            <ProjectBoard projects={projects} order={order} staleIds={staleIds} now={now} />
           </div>
         ) : (
           <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain">
@@ -97,9 +99,12 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 <Link
                   href={`/projects/${p.id}`}
                   onClick={() => markOpening(p.id)}
-                  className="block rounded-2xl break-words bg-surface px-4 py-3 text-sm font-medium shadow-sm ring-1 ring-black/5 transition hover:ring-black/15"
+                  className="flex items-baseline justify-between gap-4 rounded-2xl bg-surface px-4 py-3 text-sm font-medium shadow-sm ring-1 ring-black/5 transition hover:ring-black/15"
                 >
-                  {p.title}
+                  <span className="min-w-0 break-words">{p.title}</span>
+                  <span className="shrink-0 text-xs font-normal text-muted">
+                    {STATUS_WORDS[p.status]} <When iso={statusSince(p)} />
+                  </span>
                 </Link>
               </li>
             ))}

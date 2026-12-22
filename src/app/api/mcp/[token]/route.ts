@@ -364,6 +364,7 @@ function summarize(p: Project) {
   if (p.domain) parts.push(p.domain);
   const steps = nextSteps(p.next_action);
   if (steps.length) parts.push(`next: ${steps.join("; ")}`);
+  parts.push(`${p.status} since ${(p.status_changed_at ?? p.created_at).slice(0, 10)}`);
   parts.push(`last touched ${p.last_touched.slice(0, 10)}`, `id ${p.id}`);
   return `- ${parts.join(" · ")}`;
 }
@@ -378,6 +379,7 @@ function publicFields(p: Project) {
     notes: p.notes,
     created_at: p.created_at,
     last_touched: p.last_touched,
+    status_changed_at: p.status_changed_at ?? null,
   };
 }
 

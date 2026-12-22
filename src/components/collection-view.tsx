@@ -3,6 +3,7 @@
 import { startTransition, useOptimistic, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { addItem, deleteItem, updateItem } from "@/app/actions";
 import { COLLECTIONS, isList, LIST_KEYS, type CollectionItem, type CollectionKey, type ListKey } from "@/lib/collections";
+import { When } from "@/components/when";
 import { PENDING_PREFIX } from "@/lib/types";
 
 /** A mouse drag starts after moving this far, in pixels. */
@@ -12,7 +13,7 @@ const HOLD_MS = 250;
 /** Moving further than this before the hold ends counts as scrolling. */
 const HOLD_SLOP_PX = 8;
 
-type Changes = { title?: string; note?: string | null; list?: ListKey };
+type Changes = { title?: string; note?: string | null; list?: ListKey; list_changed_at?: string };
 type Change =
   | { type: "add"; item: CollectionItem }
   | { type: "update"; id: string; changes: Changes }
@@ -93,7 +94,8 @@ export function CollectionView({ kind, items }: { kind: CollectionKey; items: Co
       if (!dragged) return;
       justDragged.current = true;
       if (target && target !== item.list) {
-        run({ type: "update", id: item.id, changes: { list: target } }, () => updateItem(item.id, { list: target }));
+        const changes = { list: target, list_changed_at: new Date().toISOString() };
+        run({ type: "update", id: item.id, changes }, () => updateItem(item.id, { list: target }));
       }
     };
 
@@ -189,6 +191,7 @@ function ListColumn({
       list,
       title,
       note: null,
+      list_changed_at: new Date().toISOString(),
     };
     run({ type: "add", item }, () => addItem(kind, list, formData));
   }
@@ -218,6 +221,7 @@ function ListColumn({
         {items.map((item) => (
           <ItemRow
             key={item.id}
+            kind={kind}
             item={item}
             run={run}
             press={press}
@@ -231,12 +235,14 @@ function ListColumn({
 }
 
 function ItemRow({
+  kind,
   item,
   run,
   press,
   dragging,
   consumeDragClick,
 }: {
+  kind: CollectionKey;
   item: CollectionItem;
   run: Run;
   press: Press;
@@ -288,6 +294,9 @@ function ItemRow({
       >
         <p className="text-sm leading-snug break-words">{item.title}</p>
         {item.note && <p className="mt-0.5 text-xs whitespace-pre-wrap break-words text-muted">{item.note}</p>}
+        <p className="mt-0.5 text-xs text-muted">
+          {COLLECTIONS[kind].stamps[item.list]} <When iso={item.list_changed_at ?? item.created_at} />
+        </p>
       </button>
       <button
         type="button"

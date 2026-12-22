@@ -2,6 +2,7 @@
 
 import { useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { addTodo, deleteTodo, setTodoDone } from "@/app/actions";
+import { When } from "@/components/when";
 import type { Todo } from "@/lib/types";
 
 /** How many finished to-dos "Past" shows. Older ones stay saved. */
@@ -209,11 +210,23 @@ export function TodoPanel({ todos }: { todos: Todo[] }) {
                 <p className={`text-sm leading-snug break-words ${todo.done ? "text-muted" : ""}`}>
                   {todo.body}
                 </p>
-                {due && (
-                  <p className={`mt-0.5 text-xs ${due.tone}`}>
-                    {due.text}
-                  </p>
-                )}
+                <p className="mt-0.5 text-xs text-muted">
+                  {due && (
+                    <>
+                      <span className={due.tone}>{due.text}</span>
+                      {" · "}
+                    </>
+                  )}
+                  {todo.done && todo.done_at ? (
+                    <>
+                      Done <When iso={todo.done_at} />
+                    </>
+                  ) : (
+                    <>
+                      Added <When iso={todo.created_at} />
+                    </>
+                  )}
+                </p>
               </div>
               <button
                 type="button"
