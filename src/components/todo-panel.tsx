@@ -4,7 +4,7 @@ import { useOptimistic, useRef, useState, useSyncExternalStore, useTransition } 
 import { addTodo, deleteTodo, setTodoDone } from "@/app/actions";
 import type { Todo } from "@/lib/types";
 
-/** How many finished to-dos "Recently completed" shows. Older ones stay saved. */
+/** How many finished to-dos "Past" shows. Older ones stay saved. */
 const RECENT_DONE = 20;
 
 type Change =
@@ -123,10 +123,22 @@ export function TodoPanel({ todos }: { todos: Todo[] }) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-baseline justify-between px-1 pt-1">
-        <h2 className="font-semibold tracking-tight">{showDone ? "Recently completed" : "To do"}</h2>
-        {!showDone && <span className="text-xs text-muted">{open.length}</span>}
+        <h2 className="font-semibold tracking-tight">{showDone ? "Past" : "To do"}</h2>
+        <div className="flex items-baseline gap-3">
+          {!showDone && <span className="text-xs text-muted">{open.length}</span>}
+          {(showDone || done.length > 0) && (
+            <button
+              type="button"
+              onClick={() => setShowDone(!showDone)}
+              aria-pressed={showDone}
+              className="text-xs text-muted transition-colors hover:text-foreground"
+            >
+              {showDone ? "To do" : "Past"}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* The date row only appears while typing a to-do, to keep the panel clean. */}
@@ -216,19 +228,6 @@ export function TodoPanel({ todos }: { todos: Todo[] }) {
           );
         })}
       </ul>
-
-      {(showDone || done.length > 0) && (
-        <div className="px-1 pt-2.5">
-          <button
-            type="button"
-            onClick={() => setShowDone(!showDone)}
-            aria-pressed={showDone}
-            className="text-sm text-muted hover:text-foreground"
-          >
-            {showDone ? "Back to to-do" : "Recently completed"}
-          </button>
-        </div>
-      )}
     </div>
   );
 }

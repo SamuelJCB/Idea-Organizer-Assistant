@@ -1,3 +1,5 @@
+import type { CollectionItem, CollectionKey, ListKey } from "@/lib/collections";
+
 export const STATUSES = ["raw", "exploring", "active", "parked", "killed", "done"] as const;
 export type Status = (typeof STATUSES)[number];
 
@@ -73,6 +75,8 @@ export type DashboardData = {
   live: Project[];
   archived: Project[];
   todos: Todo[];
+  /** Books, piano pieces and recipes. */
+  items: CollectionItem[];
   /** Saved board positions, from project_order or else the user's account. */
   order: string[];
   now: number;
@@ -85,6 +89,20 @@ export const PENDING_PREFIX = "pending-";
 export type Database = {
   public: {
     Tables: {
+      collection_items: {
+        Row: CollectionItem;
+        Insert: {
+          id?: string;
+          user_id?: string;
+          created_at?: string;
+          collection: CollectionKey;
+          list?: ListKey;
+          title: string;
+          note?: string | null;
+        };
+        Update: Partial<CollectionItem>;
+        Relationships: [];
+      };
       project_order: {
         Row: { user_id: string; ids: string[]; updated_at: string };
         Insert: { user_id?: string; ids: string[]; updated_at?: string };

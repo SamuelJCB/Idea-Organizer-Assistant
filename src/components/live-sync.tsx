@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { clearSnapshot } from "@/lib/snapshot";
 import { createClient } from "@/lib/supabase/browser";
 
-const TABLES = ["projects", "project_logs", "todos", "project_order"] as const;
+const TABLES = ["projects", "project_logs", "todos", "project_order", "collection_items"] as const;
 /** Several changes in a row (a move saves twice) become one refresh. */
 const SETTLE_MS = 100;
 /** How often to check for changes while the live connection is unavailable. */

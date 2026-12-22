@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { CollectionKey } from "@/lib/collections";
 import { LIVE_STATUSES, type DashboardData, type Project } from "@/lib/types";
 
 /**
@@ -7,6 +8,7 @@ import { LIVE_STATUSES, type DashboardData, type Project } from "@/lib/types";
  */
 let dashboard: DashboardData | null = null;
 let openProjectId: string | null = null;
+let openCollection: CollectionKey | null = null;
 
 export function rememberDashboard(data: DashboardData) {
   dashboard = data;
@@ -26,9 +28,15 @@ export function markOpening(id: string) {
   openProjectId = id;
 }
 
+/** Call just before opening Books, Piano or Recipes. */
+export function markOpeningCollection(key: CollectionKey) {
+  openCollection = key;
+}
+
 export function clearSnapshot() {
   dashboard = null;
   openProjectId = null;
+  openCollection = null;
 }
 
 function replaceProjects(change: (all: Project[]) => Project[]) {
@@ -45,6 +53,10 @@ const noSubscribe = () => () => {};
 
 export function useLastDashboard() {
   return useSyncExternalStore(noSubscribe, () => dashboard, () => null);
+}
+
+export function useOpeningCollection() {
+  return useSyncExternalStore(noSubscribe, () => openCollection, () => null);
 }
 
 export function useOpeningProject() {

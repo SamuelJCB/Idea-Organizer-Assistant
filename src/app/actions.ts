@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/data";
+import { isCollection, isList, type ListKey } from "@/lib/collections";
 import { cleanOrder, isStatus, type Status } from "@/lib/types";
 
 const MAX_TITLE = 200;
@@ -115,6 +116,51 @@ export async function signOut(): Promise<void> {
   await supabase.auth.signOut();
   // Tells the login page not to open Touch ID right after signing out.
   redirect("/login?signedout=1");
+}
+
+// ---------------------------------------------------------------------------
+// Books, piano and recipes
+// ---------------------------------------------------------------------------
+
+export async function addItem(collection: string, list: string, formData: FormData): Promise<void> {
+  if (!isCollection(collection) || !isList(list)) throw new Error("Unknown section");
+  const title = text(formData, "title", MAX_TITLE);
+  if (!title) return;
+  const { supabase, userId } = await requireUser();
+  const { error } = await supabase.from("collection_items").insert({ collection, list, title, user_id: userId });
+  if (error) throw new Error(`Could not add: ${error.message}`);
+  refresh();
+}
+
+export async function updateItem(
+  id: string,
+  changes: { title?: string; note?: string | null; list?: string },
+): Promise<void> {
+  // Anyone can call an action with any values, so each field is checked here.
+  const update: { title?: string; note?: string | null; list?: ListKey } = {};
+  if (typeof changes.title === "string") {
+    const title = changes.title.trim().slice(0, MAX_TITLE);
+    if (!title) throw new Error("Name can't be empty.");
+    update.title = title;
+  }
+  if (changes.note === null || typeof changes.note === "string") {
+    update.note = changes.note?.trim().slice(0, MAX_TEXT) || null;
+  }
+  if (changes.list !== undefined) {
+    if (!isList(changes.list)) throw new Error("Unknown list");
+    update.list = changes.list;
+  }
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("collection_items").update(update).eq("id", id);
+  if (error) throw new Error(`Could not save: ${error.message}`);
+  refresh();
+}
+
+export async function deleteItem(id: string): Promise<void> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("collection_items").delete().eq("id", id);
+  if (error) throw new Error(`Could not delete: ${error.message}`);
+  refresh();
 }
 
 // ---------------------------------------------------------------------------

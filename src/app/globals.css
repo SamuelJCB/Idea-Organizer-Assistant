@@ -19,6 +19,9 @@
   --board-target: #f0f8ff;
   --board-held: #eaf6ff;
   --board-held-line: #93c5e8;
+  /* Books, Piano and Recipes: a cool grey, set apart from the warm greys of the board. */
+  --shelf: #e3e8ec;
+  --shelf-hover: #d8dfe5;
 }
 
 @theme inline {
@@ -29,6 +32,8 @@
   --color-border: var(--border);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-shelf: var(--shelf);
+  --color-shelf-hover: var(--shelf-hover);
   --font-sans: var(--font-geist-sans);
 }
 

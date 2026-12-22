@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { startTransition, useEffect, useOptimistic, type ReactNode } from "react";
 import { createProject } from "@/app/actions";
 import { AddProject } from "@/components/add-project";
+import { CollectionBars } from "@/components/collection-bars";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { ProjectBoard } from "@/components/project-board";
 import { TodoPanel } from "@/components/todo-panel";
@@ -74,7 +75,12 @@ export function Dashboard({ data }: { data: DashboardData }) {
   return (
     <DashboardShell
       openTodos={todos.filter((t) => !t.done).length}
-      todos={<TodoPanel todos={todos} />}
+      todos={
+        <>
+          <TodoPanel todos={todos} />
+          <CollectionBars />
+        </>
+      }
       grid={
         projects.length === 0 ? (
           <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-stone-300 p-6 text-center text-sm text-muted">
