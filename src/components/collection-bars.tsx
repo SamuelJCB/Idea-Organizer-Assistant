@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { COLLECTION_KEYS, COLLECTIONS } from "@/lib/collections";
 import { markOpeningCollection } from "@/lib/snapshot";
 
@@ -9,15 +9,151 @@ import { markOpeningCollection } from "@/lib/snapshot";
 const SPREAD = 100;
 /** Where each small circle sits: straight up, up and to the right, then to the right. */
 const ANGLES = [90, 45, 0];
+/** Half the button's width: the button's middle stays at least this far inside the screen. */
+const BUTTON_RADIUS = 24;
+/** The small circles' middles stay at least this far inside the screen. */
+const CIRCLE_EDGE = 40;
+/** Moving further than this while pressing counts as a drag, not a click. */
+const DRAG_START_PX = 6;
+/** This device's chosen spot, saved in the browser. */
+const SPOT_KEY = "nova-library-spot";
+
+/** Where the button sits, as fractions of the screen's width and height, so it keeps its place when the window resizes. */
+type Spot = { x: number; y: number };
+
+// --- Reading and saving the spot -------------------------------------------
+
+const spotListeners = new Set<() => void>();
+
+function readSpot(): string | null {
+  try {
+    return localStorage.getItem(SPOT_KEY);
+  } catch {
+    // Storage can be unavailable, e.g. in a private window. The button then stays in its usual place.
+    return null;
+  }
+}
+
+function saveSpot(spot: Spot) {
+  try {
+    localStorage.setItem(SPOT_KEY, JSON.stringify(spot));
+  } catch {
+    // Not saved, but the button still moves for now.
+  }
+  spotListeners.forEach((listener) => listener());
+}
+
+function parseSpot(raw: string | null): Spot | null {
+  if (!raw) return null;
+  try {
+    const { x, y } = JSON.parse(raw) as Partial<Spot>;
+    return typeof x === "number" && typeof y === "number" ? { x, y } : null;
+  } catch {
+    return null;
+  }
+}
+
+function subscribeSpot(listener: () => void) {
+  spotListeners.add(listener);
+  return () => spotListeners.delete(listener);
+}
+
+/** The window's size as "width x height", so the button redraws when it changes. */
+function subscribeWindow(listener: () => void) {
+  window.addEventListener("resize", listener);
+  return () => window.removeEventListener("resize", listener);
+}
+const windowSize = () => `${window.innerWidth}x${window.innerHeight}`;
+
+// --- Geometry -----------------------------------------------------------------
+
+/** Keeps the button's middle on screen. */
+function clampToScreen(x: number, y: number) {
+  return {
+    x: Math.min(Math.max(x, BUTTON_RADIUS), window.innerWidth - BUTTON_RADIUS),
+    y: Math.min(Math.max(y, BUTTON_RADIUS), window.innerHeight - BUTTON_RADIUS),
+  };
+}
+
+const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+
+/** How far apart two directions are, in degrees, going the short way round. */
+const angleGap = (a: number, b: number) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+
+/** Where each small circle's middle lands, relative to the button's middle, for a set of directions. */
+const offsets = (angles: number[]) =>
+  angles.map((a) => ({ x: Math.cos(toRadians(a)) * SPREAD, y: -Math.sin(toRadians(a)) * SPREAD }));
 
 /**
- * A round button under the to-do list. Hovering it (or tapping it, on a touch
- * screen) fans Books, Piano and Recipes out around it.
+ * Where the small circles go around a button whose middle is at (cx, cy), relative to it.
+ * The usual fan if it fits on screen. Otherwise the fan that sticks out least, preferring
+ * one that points toward the middle of the screen; any circle still off screen is nudged back on.
+ */
+function fanOffsets(cx: number, cy: number, width: number, height: number) {
+  // How far a set of circles would stick out past the screen's edges, in pixels.
+  const overflow = (angles: number[]) =>
+    offsets(angles).reduce((sum, o) => {
+      const x = cx + o.x;
+      const y = cy + o.y;
+      return (
+        sum +
+        Math.max(0, CIRCLE_EDGE - x) +
+        Math.max(0, x - (width - CIRCLE_EDGE)) +
+        Math.max(0, CIRCLE_EDGE - y) +
+        Math.max(0, y - (height - CIRCLE_EDGE))
+      );
+    }, 0);
+
+  let best = ANGLES;
+  if (overflow(ANGLES) > 0) {
+    // The direction from the button toward the middle of the screen. Screen y grows downward, hence the minus.
+    const toward = (Math.atan2(-(height / 2 - cy), width / 2 - cx) * 180) / Math.PI;
+    const directions = [0, 45, 90, 135, 180, 225, 270, 315].sort((a, b) => angleGap(a, toward) - angleGap(b, toward));
+    let least = Infinity;
+    for (const middle of directions) {
+      const angles = [middle + 45, middle, middle - 45];
+      const out = overflow(angles);
+      if (out < least) {
+        least = out;
+        best = angles;
+      }
+    }
+  }
+  return offsets(best).map((o) => ({
+    x: Math.min(Math.max(cx + o.x, CIRCLE_EDGE), width - CIRCLE_EDGE) - cx,
+    y: Math.min(Math.max(cy + o.y, CIRCLE_EDGE), height - CIRCLE_EDGE) - cy,
+  }));
+}
+
+/**
+ * A round button, under the to-do list until you drag it somewhere else.
+ * Hovering it (or tapping it, on a touch screen) fans Books, Piano and Recipes out around it.
  */
 export function CollectionBars() {
   const [open, setOpen] = useState(false);
+  /** Where the button's middle is while it's being dragged, in pixels. */
+  const [dragAt, setDragAt] = useState<{ x: number; y: number } | null>(null);
   const outerRef = useRef<HTMLDivElement>(null);
   const lastPointer = useRef("mouse");
+  const press = useRef<{ id: number; x: number; y: number; dragging: boolean } | null>(null);
+  const justDragged = useRef(false);
+
+  const spot = parseSpot(useSyncExternalStore(subscribeSpot, readSpot, () => null));
+  const size = useSyncExternalStore(subscribeWindow, windowSize, () => null);
+
+  // The button's middle in pixels, or null while it's in its usual place under the to-do list.
+  const center = useMemo(() => {
+    if (dragAt) return dragAt;
+    if (!spot || !size) return null;
+    const [width, height] = size.split("x").map(Number);
+    return clampToScreen(spot.x * width, spot.y * height);
+  }, [dragAt, spot, size]);
+
+  const spots = useMemo(() => {
+    if (!center || !size) return offsets(ANGLES);
+    const [width, height] = size.split("x").map(Number);
+    return fanOffsets(center.x, center.y, width, height);
+  }, [center, size]);
 
   // While open, a tap anywhere else or the Escape key closes it.
   useEffect(() => {
@@ -37,12 +173,17 @@ export function CollectionBars() {
   }, [open]);
 
   return (
-    <div ref={outerRef} className="mt-4 shrink-0">
+    <div
+      ref={outerRef}
+      // Once moved, the button floats over the page at its saved spot.
+      className={center ? "fixed z-40" : "mt-4 shrink-0"}
+      style={center ? { left: center.x - BUTTON_RADIUS, top: center.y - BUTTON_RADIUS } : undefined}
+    >
       {/* Hover is tracked on this box, which holds the button and the small circles. */}
       <div
         className="relative z-10 size-12"
-        onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)}
-        onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)}
+        onPointerEnter={(e) => e.pointerType === "mouse" && !press.current && setOpen(true)}
+        onPointerLeave={(e) => e.pointerType === "mouse" && !press.current && setOpen(false)}
       >
         {/* An invisible disc under the circles, so the mouse can cross the gaps without closing them. */}
         {open && (
@@ -55,9 +196,8 @@ export function CollectionBars() {
 
         <nav aria-label="Library">
           {COLLECTION_KEYS.map((key, i) => {
-            const angle = (ANGLES[i] * Math.PI) / 180;
-            const x = open ? Math.cos(angle) * SPREAD : 0;
-            const y = open ? -Math.sin(angle) * SPREAD : 0;
+            const x = open ? spots[i].x : 0;
+            const y = open ? spots[i].y : 0;
             return (
               <Link
                 key={key}
@@ -86,17 +226,54 @@ export function CollectionBars() {
         <button
           type="button"
           aria-expanded={open}
-          aria-label="Library: books, piano and recipes"
+          aria-label="Library: books, piano and recipes. Drag to move."
           title="Library"
           onPointerDown={(e) => {
+            if (e.button !== 0) return;
             lastPointer.current = e.pointerType;
+            justDragged.current = false;
+            press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
+            // Keeps receiving the pointer's moves even when it slides off the button.
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            const held = press.current;
+            if (!held || held.id !== e.pointerId) return;
+            if (!held.dragging) {
+              if (Math.hypot(e.clientX - held.x, e.clientY - held.y) < DRAG_START_PX) return;
+              held.dragging = true;
+              setOpen(false);
+            }
+            setDragAt(clampToScreen(e.clientX, e.clientY));
+          }}
+          onPointerUp={(e) => {
+            const held = press.current;
+            press.current = null;
+            if (!held?.dragging) return;
+            const at = clampToScreen(e.clientX, e.clientY);
+            saveSpot({ x: at.x / window.innerWidth, y: at.y / window.innerHeight });
+            setDragAt(null);
+            // Letting go also counts as a click; this stops that click from opening the menu.
+            justDragged.current = true;
+          }}
+          onPointerCancel={() => {
+            press.current = null;
+            setDragAt(null);
           }}
           // A mouse already opened it by hovering; taps and the keyboard open and close it here.
-          onClick={() => lastPointer.current !== "mouse" && setOpen(!open)}
+          onClick={() => {
+            if (justDragged.current) {
+              justDragged.current = false;
+              return;
+            }
+            if (lastPointer.current !== "mouse") setOpen(!open);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") lastPointer.current = "keyboard";
           }}
-          className="relative flex size-12 items-center justify-center rounded-full bg-shelf text-foreground transition-colors hover:bg-shelf-hover"
+          className={`relative flex size-12 touch-none items-center justify-center rounded-full bg-shelf text-foreground transition-colors hover:bg-shelf-hover ${
+            dragAt ? "cursor-grabbing shadow-lg" : "cursor-grab"
+          }`}
         >
           {/* An open book. */}
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
