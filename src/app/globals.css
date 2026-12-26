@@ -143,3 +143,29 @@ body {
   stroke-width: 1.5;
   stroke-dasharray: 5 5;
 }
+
+/* Focus mode: the to-do list glides between the side of the board and the middle of the screen. */
+::view-transition-group(.todo-move) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* The list's before and after pictures keep their real size while they move, so the text never stretches. */
+::view-transition-old(.todo-move),
+::view-transition-new(.todo-move) {
+  width: auto;
+  height: auto;
+}
+
+/* The old picture fades out quickly, so the two don't show doubled while the list moves. */
+::view-transition-old(.todo-move) {
+  animation-duration: 140ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

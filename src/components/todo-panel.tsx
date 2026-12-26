@@ -86,7 +86,16 @@ function dueLabel(due: string, today: string): { text: string; tone: string } {
   };
 }
 
-export function TodoPanel({ todos }: { todos: Todo[] }) {
+export function TodoPanel({
+  todos,
+  focus = false,
+  onToggleFocus,
+}: {
+  todos: Todo[];
+  /** Focus mode: only this list is on screen, and Past is hidden. */
+  focus?: boolean;
+  onToggleFocus?: () => void;
+}) {
   const [shown, change] = useOptimistic(todos, apply);
   const today = useToday();
   const [, startTransition] = useTransition();
@@ -131,10 +140,25 @@ export function TodoPanel({ todos }: { todos: Todo[] }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-baseline justify-between px-1 pt-1">
-        <h2 className="font-semibold tracking-tight">{showDone ? "Past" : "To do"}</h2>
+        <h2 className="font-semibold tracking-tight">
+          {showDone ? (
+            "Past"
+          ) : (
+            // Clicking the title switches focus mode on or off.
+            <button
+              type="button"
+              onClick={onToggleFocus}
+              aria-pressed={focus}
+              title={focus ? "Show everything again" : "Focus on your to-dos"}
+              className="rounded-md transition-colors hover:text-stone-500"
+            >
+              To do
+            </button>
+          )}
+        </h2>
         <div className="flex items-baseline gap-3">
           {!showDone && <span className="text-xs text-muted">{open.length}</span>}
-          {(showDone || hasPast) && (
+          {!focus && (showDone || hasPast) && (
             <button
               type="button"
               onClick={() => {

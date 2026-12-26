@@ -1,22 +1,27 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, ViewTransition, type ReactNode } from "react";
 
 /**
  * Wide screens: project cards on the left, to-do column on the right, both
  * the same height, with the project bar underneath the cards.
  * Phones: one at a time, switched with a bottom tab bar.
+ * Focus mode: only the to-do list, in the middle of the screen.
  */
 export function DashboardShell({
   grid,
   bar,
   todos,
   openTodos,
+  focus = false,
+  onExitFocus,
 }: {
   grid: ReactNode;
   bar: ReactNode;
   todos: ReactNode;
   openTodos: number;
+  focus?: boolean;
+  onExitFocus?: () => void;
 }) {
   const [tab, setTab] = useState<"projects" | "todos">("projects");
   const onProjects = tab === "projects";
@@ -32,9 +37,29 @@ export function DashboardShell({
         </section>
         <aside
           aria-label="To do"
-          className={`min-h-0 w-full flex-col lg:w-80 lg:shrink-0 xl:w-96 ${onProjects ? "hidden lg:flex" : "flex"}`}
+          className={
+            focus
+              ? // Covers the whole screen, so the board, header and bars are hidden behind it.
+                "fixed inset-0 z-50 flex flex-col items-center bg-background px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+              : `min-h-0 w-full flex-col lg:w-80 lg:shrink-0 xl:w-96 ${onProjects ? "hidden lg:flex" : "flex"}`
+          }
         >
-          {todos}
+          {focus && (
+            <div className="w-full max-w-xl">
+              <button
+                type="button"
+                onClick={onExitFocus}
+                className="text-sm text-muted transition-colors hover:text-foreground"
+              >
+                ← Back
+              </button>
+            </div>
+          )}
+          {/* Only animates when focus mode turns on or off: the list glides between the side and the middle. */}
+          <ViewTransition default={{ "todo-focus": "todo-move", default: "none" }}>
+            {/* In focus mode the list is a wider column, a little below the top. */}
+            <div className={`flex min-h-0 flex-1 flex-col ${focus ? "w-full max-w-xl pt-[6vh]" : ""}`}>{todos}</div>
+          </ViewTransition>
         </aside>
       </div>
 

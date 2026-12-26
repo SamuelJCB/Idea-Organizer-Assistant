@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { startTransition, useEffect, useOptimistic, type ReactNode } from "react";
+import { addTransitionType, startTransition, useEffect, useOptimistic, useState, type ReactNode } from "react";
 import { createProject } from "@/app/actions";
 import { AddProject } from "@/components/add-project";
 import { CollectionBars } from "@/components/collection-bars";
@@ -35,6 +35,29 @@ export function Dashboard({ data }: { data: DashboardData }) {
   const param = useSearchParams().get("view");
   const view: View = param === "done" || param === "bin" ? param : "live";
   const [live, showNew] = useOptimistic(data.live, (current, added: Project) => [...current, added]);
+  const [focus, setFocus] = useState(false);
+
+  /** Turns focus mode on or off, with the to-do list gliding to or from the middle. */
+  function changeFocus(next: boolean) {
+    startTransition(() => {
+      addTransitionType("todo-focus");
+      setFocus(next);
+    });
+  }
+
+  // Escape leaves focus mode.
+  useEffect(() => {
+    if (!focus) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      startTransition(() => {
+        addTransitionType("todo-focus");
+        setFocus(false);
+      });
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [focus]);
 
   useEffect(() => rememberDashboard(data), [data]);
 
@@ -77,10 +100,12 @@ export function Dashboard({ data }: { data: DashboardData }) {
   return (
     <DashboardShell
       openTodos={todos.filter((t) => !t.done).length}
+      focus={focus}
+      onExitFocus={() => changeFocus(false)}
       todos={
         <>
-          <TodoPanel todos={todos} />
-          <CollectionBars />
+          <TodoPanel todos={todos} focus={focus} onToggleFocus={() => changeFocus(!focus)} />
+          {!focus && <CollectionBars />}
         </>
       }
       grid={
