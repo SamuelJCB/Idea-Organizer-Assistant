@@ -44,16 +44,15 @@ export function DashboardShell({
               : `min-h-0 w-full flex-col lg:w-80 lg:shrink-0 xl:w-96 ${onProjects ? "hidden lg:flex" : "flex"}`
           }
         >
+          {/* Top-left corner of the screen, where "Nova" normally sits. */}
           {focus && (
-            <div className="w-full max-w-xl">
-              <button
-                type="button"
-                onClick={onExitFocus}
-                className="text-sm text-muted transition-colors hover:text-foreground"
-              >
-                ← Back
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onExitFocus}
+              className="absolute top-[max(1rem,env(safe-area-inset-top))] left-4 text-sm text-muted transition-colors hover:text-foreground lg:left-6"
+            >
+              ← Back
+            </button>
           )}
           {/* Only animates when focus mode turns on or off: the list glides between the side and the middle. */}
           <ViewTransition default={{ "todo-focus": "todo-move", default: "none" }}>
